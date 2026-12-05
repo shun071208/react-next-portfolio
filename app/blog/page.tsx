@@ -21,6 +21,8 @@ export default async function BlogPage() {
         </p>
       </header>
 
+      {posts.length === 0 ? <p>記事はまだありません。</p> : null}
+
       <div className={styles.list}>
         {posts.map((post) => (
           <PostCard key={post.id} post={post} />
