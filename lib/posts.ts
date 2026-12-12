@@ -1,8 +1,8 @@
 import "server-only";
 import type { MicroCMSImage, MicroCMSListContent } from "microcms-js-sdk";
 import { getMicroCMSClient } from "@/lib/microcms";
-import { samplePosts } from "@/data/sample-posts";
 import type { Post } from "@/types/post";
+import { isCMSNotFound } from "@/lib/cms-errors";
 
 type CMSPost = {
   title: string;
@@ -40,5 +40,22 @@ export async function getPosts(): Promise<Post[]> {
 
 // この段階の詳細はサンプルだけです。CMS記事の詳細はT10で接続します。
 export async function getPostBySlug(slug: string): Promise<Post | undefined> {
-  return samplePosts.find((item) => item.slug === slug);
+  const client = getMicroCMSClient();
+  try {
+    const item = await client.getListDetail<CMSPost>({
+      endpoint: "blogs",
+      contentId: encodeURIComponent(slug),
+      customRequestInit: { cache: "no-store" },
+    });
+    return toPost(item);
+  } catch (error) {
+    if (!isCMSNotFound(error)) throw error;
+    // API自体の設定ミスによる404を、記事がない404と取り違えないための確認です。
+    await client.getList<CMSPost>({
+      endpoint: "blogs",
+      queries: { limit: 0 },
+      customRequestInit: { cache: "no-store" },
+    });
+    return undefined;
+  }
 }

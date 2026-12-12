@@ -1,7 +1,7 @@
 import "server-only";
 import type { MicroCMSImage, MicroCMSListContent } from "microcms-js-sdk";
 import { getMicroCMSClient } from "@/lib/microcms";
-import { sampleWorks } from "@/data/sample-works";
+import { isCMSNotFound } from "@/lib/cms-errors";
 import type { Work } from "@/types/work";
 
 type CMSWork = {
@@ -37,7 +37,23 @@ export async function getWorks(): Promise<Work[]> {
   return response.contents.map(toWork);
 }
 
-// この段階の詳細はサンプルだけです。CMS記事の詳細はT10で接続します。
 export async function getWorkBySlug(slug: string): Promise<Work | undefined> {
-  return sampleWorks.find((item) => item.slug === slug);
+  const client = getMicroCMSClient();
+  try {
+    const item = await client.getListDetail<CMSWork>({
+      endpoint: "works",
+      contentId: encodeURIComponent(slug),
+      customRequestInit: { cache: "no-store" },
+    });
+    return toWork(item);
+  } catch (error) {
+    if (!isCMSNotFound(error)) throw error;
+    // API自体の設定ミスによる404を、記事がない404と取り違えないための確認です。
+    await client.getList<CMSWork>({
+      endpoint: "works",
+      queries: { limit: 0 },
+      customRequestInit: { cache: "no-store" },
+    });
+    return undefined;
+  }
 }
